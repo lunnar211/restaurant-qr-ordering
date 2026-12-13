@@ -1,0 +1,145 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TableTap QR — Restaurant QR Ordering Demo</title>
+<meta name="description" content="Table QR to menu, kitchen order, WhatsApp confirmation, waiter call, bill and reviews. Live demo.">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0f0a08;color:#fff7ed}
+a{color:#fdba74}header{position:sticky;top:0;z-index:9;background:rgba(15,10,8,.9);backdrop-filter:blur(10px);display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid #431407}
+.logo{font-weight:900;font-size:22px}.logo span{color:#f97316}
+button{background:#f97316;color:#fff;border:0;padding:11px 18px;border-radius:999px;font-weight:800;cursor:pointer;transition:.2s}button:hover{transform:translateY(-2px);background:#ea580c}
+button.ghost{background:transparent;border:1px solid #f97316;color:#fdba74}button.small{padding:7px 12px;font-size:13px}
+.hero{padding:64px 20px 40px;text-align:center;background:radial-gradient(800px 400px at 50% 0,#7c2d12,transparent);overflow:hidden}
+.hero h1{font-size:clamp(34px,7vw,68px);margin:0;line-height:1.05;animation:rise .8s ease both}
+.hero p{max-width:720px;margin:18px auto;color:#fed7aa;font-size:18px;animation:rise .8s .15s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+@keyframes float{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-14px) rotate(2deg)}}
+@keyframes pop{0%{transform:scale(.8);opacity:0}100%{transform:scale(1);opacity:1}}
+.float{font-size:64px;animation:float 3s ease-in-out infinite;display:inline-block}
+.flow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:10px 16px 30px}
+.step{background:#1c100a;border:1px solid #431407;border-radius:16px;padding:14px 16px;animation:rise .7s ease both}
+.step b{color:#fdba74}
+.wrap{max-width:1180px;margin:auto;padding:20px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.card{background:#1c100a;border:1px solid #431407;border-radius:22px;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.card h2{margin-top:0}
+.phone{max-width:390px;margin:auto;background:#fff7ed;color:#431407;border-radius:34px;padding:18px;border:8px solid #292524}
+.menuitem{display:flex;justify-content:space-between;align-items:center;background:#fff;border-radius:16px;padding:12px;margin:10px 0;box-shadow:0 4px 14px rgba(0,0,0,.06)}
+.menuitem small{color:#78716c;display:block}
+.qty{display:flex;gap:8px;align-items:center}.qty button{width:32px;height:32px;padding:0;border-radius:50%}
+input,textarea,select{width:100%;padding:12px;border-radius:12px;border:1px solid #d6d3d1;margin:6px 0 12px;font:inherit}
+.dark input,.dark textarea,.dark select{background:#0f0a08;color:#fff7ed;border-color:#431407}
+label{font-size:13px;font-weight:700;color:#fdba74}.phone label{color:#9a3412}
+.badge{display:inline-block;background:#431407;color:#fdba74;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:800}
+.order{background:#fff;border-radius:14px;padding:12px;margin:10px 0;color:#431407;animation:pop .35s ease}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.stat{background:#0f0a08;border-radius:16px;padding:16px;text-align:center}.stat b{font-size:28px;color:#fdba74;display:block}
+.stars{font-size:34px;cursor:pointer;letter-spacing:4px}.stars span{opacity:.3}.stars span.on{opacity:1}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+.modal.open{display:flex}.modal .box{background:#1c100a;border:1px solid #7c2d12;border-radius:22px;padding:26px;max-width:420px;width:100%;animation:pop .3s ease}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(80px);background:#166534;color:#fff;padding:13px 20px;border-radius:999px;font-weight:800;transition:.35s;z-index:30;max-width:92vw;text-align:center}
+.toast.show{transform:translateX(-50%)}
+.qr{background:#fff;padding:14px;border-radius:18px;width:190px;height:190px}
+footer{text-align:center;padding:36px 16px;color:#a8a29e}
+.total{font-size:20px;font-weight:900;display:flex;justify-content:space-between;margin:14px 0}
+</style></head><body>
+<header><div class="logo">Table<span>Tap</span> QR</div><div id="authArea"><button class="ghost small" onclick="openLogin()">Owner Login</button></div></header>
+
+<section class="hero"><div class="float">🍽️</div>
+<h1>Scan. Order. Eat.<br>No waiting for a waiter.</h1>
+<p>Table QR opens the menu on the guest's phone. Order goes straight to the kitchen with notes, WhatsApp confirms it, one tap calls the waiter, bill and review finish the visit. Try the full live demo below — no login needed.</p>
+<button onclick="document.getElementById('demo').scrollIntoView({behavior:'smooth'})">▶ Try Live Demo</button>
+<button class="ghost" onclick="document.getElementById('interest').scrollIntoView({behavior:'smooth'})">Get This For My Restaurant</button></section>
+
+<div class="flow" id="flow"></div>
+
+<div class="wrap grid" id="demo">
+<section class="card"><h2>📱 Guest Phone — Table <span id="tableNo">7</span></h2>
+<div style="text-align:center"><img class="qr" id="qrImg" alt="Table QR code"><p><span class="badge">Table QR</span> Scan opens this menu</p>
+<label>Table number</label><input id="tableInput" type="number" value="7" min="1" max="99" onchange="setTable(this.value)"></div>
+<div class="phone"><h3 style="margin:4px 0">🍛 Himalayan Kitchen</h3><small>Demo menu • prices in ₹</small><div id="menu"></div>
+<label>Order notes for kitchen</label><textarea id="notes" rows="2" placeholder="Less spicy, no onion, extra chutney…"></textarea>
+<label>Your name</label><input id="guestName" placeholder="Guest name">
+<label>WhatsApp number (for confirmation)</label><input id="guestPhone" placeholder="98XXXXXXXX" inputmode="tel">
+<div class="total"><span>Total</span><span id="total">₹0</span></div>
+<button style="width:100%" onclick="placeOrder()">Send Order to Kitchen →</button>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
+<button class="ghost" style="color:#9a3412" onclick="callWaiter()">🔔 Call Waiter</button>
+<button class="ghost" style="color:#9a3412" onclick="showBill()">🧾 Get Bill</button></div>
+<div id="billBox"></div>
+<h4>⭐ How was your meal?</h4><div class="stars" id="stars"></div><p id="reviewMsg"><small>Tap stars — happy guests go to Google review, unhappy guests tell the owner privately first.</small></p>
+</div></section>
+
+<section>
+<div class="card"><h2>👨‍🍳 Kitchen Board</h2><div id="kitchen"><p style="color:#a8a29e">No orders yet. Place a demo order on the phone.</p></div></div>
+<div class="card" style="margin-top:20px"><h2>📊 Owner Dashboard <span class="badge" id="dashBadge">Demo data</span></h2>
+<div class="stats"><div class="stat"><b id="stOrders">0</b>Orders today</div><div class="stat"><b id="stSales">₹0</b>Sales today</div><div class="stat"><b id="stWaiter">0</b>Waiter calls</div></div>
+<p style="color:#a8a29e" id="dashNote">Demo runs fully without login. Owner login unlocks the admin panel view.</p>
+<div id="adminPanel" style="display:none"><h3>🔐 Admin Panel</h3><p id="adminInfo"></p><button class="small" onclick="exportData()">Export demo data (JSON)</button> <button class="small ghost" onclick="clearData()">Clear demo data</button></div>
+</div>
+<div class="card dark" style="margin-top:20px" id="interest"><h2>🚀 Want this in your restaurant?</h2>
+<p style="color:#fed7aa">Tell us about your restaurant. We reply with setup price and timeline — proposal only, no spam.</p>
+<form onsubmit="return submitInterest(event)">
+<label>Restaurant name *</label><input required id="fRest">
+<label>City / Country *</label><input required id="fCity" placeholder="e.g. Kathmandu, Nepal / Delhi, India / London, UK">
+<label>Your name *</label><input required id="fName">
+<label>WhatsApp / Phone *</label><input required id="fPhone">
+<label>Email</label><input type="email" id="fEmail">
+<label>Tables</label><select id="fTables"><option>1–10</option><option>11–25</option><option>26–50</option><option>50+</option></select>
+<label>Message</label><textarea id="fMsg" rows="3" placeholder="I want QR ordering setup…"></textarea>
+<button style="width:100%">Send Interest →</button></form>
+<p id="interestDone"></p></div>
+</section></div>
+
+<footer>TableTap QR demo • Original demo system • WhatsApp/UPI/card shown as demo links — live setup connects your real accounts.</footer>
+
+<div class="modal" id="loginModal"><div class="box dark"><h2>🔐 Owner Login</h2>
+<form onsubmit="return doLogin(event)"><label>Email</label><input id="loginEmail" type="email" value="dipeshkarki8292@gmail.com" required>
+<label>Password</label><input id="loginPass" type="password" required autocomplete="current-password">
+<p id="loginErr" style="color:#fca5a5"></p><button style="width:100%">Login</button></form>
+<button class="ghost" style="width:100%;margin-top:10px" onclick="closeLogin()">Cancel</button>
+<p><small style="color:#a8a29e">Admin password is set by the owner in Vercel Environment Variables (ADMIN_PASSWORD) — never in code or chat.</small></p></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const MENU=[["Chicken Momo (10 pc)",249,"Steamed, sesame chutney","🥟"],["Veg Thakali Set",399,"Rice, dal, curry, pickle","🍛"],["Butter Chicken",349,"Creamy tomato, mild","🍗"],["Masala Dosa",179,"Crispy, sambar + coconut chutney","🫓"],["Paneer Tikka",279,"Charred, mint chutney","🧀"],["Cold Coffee",149,"Blended, chocolate drizzle","🧋"],["Mango Lassi",129,"Thick curd, alphonso","🥭"],["Brownie + Ice Cream",199,"Warm brownie, vanilla scoop","🍫"]];
+let cart={},orders=JSON.parse(localStorage.getItem('rq_orders')||'[]'),waiterCalls=+localStorage.getItem('rq_waiter')||0,rating=0;
+const $=id=>document.getElementById(id);
+$('flow').innerHTML=["1 📷 Scan Table QR","2 📱 Menu on Phone","3 👨‍🍳 Order to Kitchen","4 💬 WhatsApp Confirm","5 🔔 Waiter Call","6 🧾 UPI / Card Bill","7 ⭐ Review Routing","8 📊 Owner Dashboard"].map((s,i)=>`<div class="step" style="animation-delay:${i*.08}s"><b>${s}</b></div>`).join('');
+function toast(m){$('toast').textContent=m;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),3600)}
+function setTable(v){$('tableNo').textContent=v;const u=location.origin+location.pathname+'?table='+v;$('qrImg').src='https://api.qrserver.com/v1/create-qr-code/?size=320x320&data='+encodeURIComponent(u)}
+const qp=new URLSearchParams(location.search);if(qp.get('table')){$('tableInput').value=qp.get('table')}setTable($('tableInput').value);
+function renderMenu(){$('menu').innerHTML=MENU.map((m,i)=>`<div class="menuitem"><div><b>${m[3]} ${m[0]}</b><small>${m[2]}</small><b>₹${m[1]}</b></div><div class="qty"><button onclick="chg(${i},-1)">−</button><b>${cart[i]||0}</b><button onclick="chg(${i},1)">+</button></div></div>`).join('');$('total').textContent='₹'+total()}
+function total(){return Object.entries(cart).reduce((s,[i,q])=>s+MENU[i][1]*q,0)}
+function chg(i,d){cart[i]=Math.max(0,(cart[i]||0)+d);if(!cart[i])delete cart[i];renderMenu()}
+function save(){localStorage.setItem('rq_orders',JSON.stringify(orders));localStorage.setItem('rq_waiter',waiterCalls)}
+function placeOrder(){const items=Object.entries(cart);if(!items.length)return toast('Add at least one item first 🍽️');
+ const o={id:'TT'+Date.now().toString().slice(-6),table:$('tableInput').value,name:$('guestName').value||'Guest',phone:$('guestPhone').value,notes:$('notes').value,items:items.map(([i,q])=>({name:MENU[i][0],qty:q,price:MENU[i][1]})),total:total(),status:'New',time:new Date().toLocaleTimeString()};
+ orders.unshift(o);cart={};renderMenu();save();renderKitchen();toast('✅ Order '+o.id+' sent to kitchen!');
+ const msg=encodeURIComponent(`Namaste ${o.name}! Your TableTap order ${o.id} (Table ${o.table}) is confirmed. Total ₹${o.total}. Kitchen is preparing it now.`);
+ if(o.phone){window.open('https://wa.me/'+o.phone.replace(/\D/g,'')+'?text='+msg,'_blank')}else{toast('Add WhatsApp number next time for confirmation link 💬')}}
+function renderKitchen(){$('kitchen').innerHTML=orders.length?orders.map((o,idx)=>`<div class="order"><b>${o.id}</b> • Table ${o.table} • ${o.name} • ${o.time} <span class="badge">${o.status}</span><br>${o.items.map(i=>i.qty+'× '+i.name).join(', ')}${o.notes?'<br>📝 '+o.notes.replace(/</g,'&lt;'):''}<br><b>₹${o.total}</b> <button class="small" onclick="advance(${idx})">${o.status==='New'?'Start Cooking':o.status==='Cooking'?'Mark Ready':'Served ✓'}</button></div>`).join(''):'<p style="color:#a8a29e">No orders yet.</p>';
+ $('stOrders').textContent=orders.length;$('stSales').textContent='₹'+orders.reduce((s,o)=>s+o.total,0);$('stWaiter').textContent=waiterCalls}
+function advance(i){const o=orders[i];o.status=o.status==='New'?'Cooking':o.status==='Cooking'?'Ready':'Served';save();renderKitchen();toast(o.id+' → '+o.status)}
+function callWaiter(){waiterCalls++;save();renderKitchen();toast('🔔 Waiter called to Table '+$('tableInput').value)}
+function showBill(){const t=orders.filter(o=>o.table==$('tableInput').value).reduce((s,o)=>s+o.total,0)||total();
+ $('billBox').innerHTML=`<div class="order"><b>🧾 Bill — Table ${$('tableInput').value}</b><br>Total: <b>₹${t}</b><br><br><button class="small" onclick="toast('Demo: UPI payment link would open here')">Pay by UPI</button> <button class="small" onclick="toast('Demo: card payment would open here')">Pay by Card</button></div>`}
+$('stars').innerHTML=[1,2,3,4,5].map(n=>`<span onclick="rate(${n})">⭐</span>`).join('');
+function rate(n){rating=n;[...$('stars').children].forEach((s,i)=>s.classList.toggle('on',i<n));
+ $('reviewMsg').innerHTML=n>=4?'😍 Thank you! <a href="https://www.google.com/maps" target="_blank">Share this on Google Reviews →</a>':'🙏 Sorry we missed. Tell the owner privately: <a href="mailto:dipeshkarki8292@gmail.com?subject=TableTap feedback">send feedback</a> — we fix it before your next visit.'}
+function submitInterest(e){e.preventDefault();const d={restaurant:$('fRest').value,city:$('fCity').value,name:$('fName').value,phone:$('fPhone').value,email:$('fEmail').value,tables:$('fTables').value,msg:$('fMsg').value,at:new Date().toISOString()};
+ const all=JSON.parse(localStorage.getItem('rq_interest')||'[]');all.push(d);localStorage.setItem('rq_interest',JSON.stringify(all));
+ const body=encodeURIComponent(`Restaurant: ${d.restaurant}\nCity: ${d.city}\nName: ${d.name}\nWhatsApp: ${d.phone}\nEmail: ${d.email}\nTables: ${d.tables}\nMessage: ${d.msg}`);
+ $('interestDone').innerHTML='✅ Saved! <a href="mailto:dipeshkarki8292@gmail.com?subject='+encodeURIComponent('QR Ordering Setup — '+d.restaurant)+'&body='+body+'">Tap to email this to us →</a>';
+ toast('Interest saved ✅');return false}
+function openLogin(){$('loginModal').classList.add('open')}function closeLogin(){$('loginModal').classList.remove('open')}
+async function doLogin(e){e.preventDefault();$('loginErr').textContent='';
+ try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('loginEmail').value,password:$('loginPass').value})});
+ const d=await r.json();if(!r.ok)throw new Error(d.error||'Login failed');closeLogin();toast('Welcome back, owner 👑');checkAuth()}catch(err){$('loginErr').textContent=err.message}return false}
+async function logout(){await fetch('/api/logout',{method:'POST'});toast('Logged out');checkAuth()}
+async function checkAuth(){try{const d=await(await fetch('/api/me')).json();
+ if(d.loggedIn){$('authArea').innerHTML=`<span class="badge">👑 ${d.email}</span> <button class="ghost small" onclick="logout()">Logout</button>`;
+  $('adminPanel').style.display='block';$('dashBadge').textContent='Admin';$('adminInfo').textContent='Logged in as '+d.email+'. Demo orders/interest are stored on this device; live setup connects database + n8n.'}
+ else{$('authArea').innerHTML='<button class="ghost small" onclick="openLogin()">Owner Login</button>';$('adminPanel').style.display='none';$('dashBadge').textContent='Demo data'}
+}catch(e){}}
+function exportData(){const blob=new Blob([JSON.stringify({orders,interest:JSON.parse(localStorage.getItem('rq_interest')||'[]')},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='tabletap-demo-data.json';a.click()}
+function clearData(){orders=[];waiterCalls=0;save();renderKitchen();toast('Demo data cleared')}
+renderMenu();renderKitchen();checkAuth();
+</script></body></html>
