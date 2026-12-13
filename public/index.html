@@ -75,7 +75,7 @@ footer{text-align:center;padding:36px 16px;color:#a8a29e}
 <div id="adminPanel" style="display:none"><h3>🔐 Admin Panel</h3><p id="adminInfo"></p><button class="small" onclick="exportData()">Export demo data (JSON)</button> <button class="small ghost" onclick="clearData()">Clear demo data</button></div>
 </div>
 <div class="card dark" style="margin-top:20px" id="interest"><h2>🚀 Want this in your restaurant?</h2>
-<p style="color:#fed7aa">Tell us about your restaurant. We reply with setup price and timeline — proposal only, no spam.</p>
+<p style="color:#fed7aa">Tell us about your restaurant. We reply with setup price and timeline — proposal only, no spam.</p><p><span class="badge">🇺🇸 Founding offer — first 25 US restaurants: $149 setup + $29/month, no commission</span></p>
 <form onsubmit="return submitInterest(event)">
 <label>Restaurant name *</label><input required id="fRest">
 <label>City / Country *</label><input required id="fCity" placeholder="e.g. Kathmandu, Nepal / Delhi, India / London, UK">
@@ -91,11 +91,12 @@ footer{text-align:center;padding:36px 16px;color:#a8a29e}
 <footer>TableTap QR demo • Original demo system • WhatsApp/UPI/card shown as demo links — live setup connects your real accounts.</footer>
 
 <div class="modal" id="loginModal"><div class="box dark"><h2>🔐 Owner Login</h2>
-<form onsubmit="return doLogin(event)"><label>Email</label><input id="loginEmail" type="email" value="dipeshkarki8292@gmail.com" required>
-<label>Password</label><input id="loginPass" type="password" required autocomplete="current-password">
+<form novalidate onsubmit="return doLogin(event)"><label>Email</label><input id="loginEmail" type="text" inputmode="email" autocomplete="username" value="dipeshkarki8292@gmail.com">
+<label>Password</label><input id="loginPass" type="password" autocomplete="current-password" placeholder="Your admin password">
 <p id="loginErr" style="color:#fca5a5"></p><button style="width:100%">Login</button></form>
+<button class="ghost" style="width:100%;margin-top:10px" onclick="demoLogin()">▶ Enter Demo Admin (no password)</button>
 <button class="ghost" style="width:100%;margin-top:10px" onclick="closeLogin()">Cancel</button>
-<p><small style="color:#a8a29e">Admin password is set by the owner in Vercel Environment Variables (ADMIN_PASSWORD) — never in code or chat.</small></p></div></div>
+<p><small style="color:#a8a29e" id="loginNote">Demo Admin works instantly on this demo site. Real owner login activates on Vercel after the owner sets ADMIN_PASSWORD there — never in code or chat.</small></p></div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -129,16 +130,37 @@ function submitInterest(e){e.preventDefault();const d={restaurant:$('fRest').val
  const body=encodeURIComponent(`Restaurant: ${d.restaurant}\nCity: ${d.city}\nName: ${d.name}\nWhatsApp: ${d.phone}\nEmail: ${d.email}\nTables: ${d.tables}\nMessage: ${d.msg}`);
  $('interestDone').innerHTML='✅ Saved! <a href="mailto:dipeshkarki8292@gmail.com?subject='+encodeURIComponent('QR Ordering Setup — '+d.restaurant)+'&body='+body+'">Tap to email this to us →</a>';
  toast('Interest saved ✅');return false}
-function openLogin(){$('loginModal').classList.add('open')}function closeLogin(){$('loginModal').classList.remove('open')}
+function openLogin(){$('loginModal').classList.add('open');$('loginErr').textContent=''}function closeLogin(){$('loginModal').classList.remove('open')}
+const OWNER_EMAIL='dipeshkarki8292@gmail.com';
+function showAdmin(email,demo){$('authArea').innerHTML=`<span class="badge">${demo?'🧪 Demo Admin':'👑 '+email}</span> <button class="ghost small" onclick="logout()">Logout</button>`;
+ $('adminPanel').style.display='block';$('dashBadge').textContent=demo?'Demo Admin':'Admin';
+ $('adminInfo').textContent=demo?'Demo Admin mode on this device — explore the panel freely. Real owner login uses the Vercel ADMIN_PASSWORD.':'Logged in as '+email+'. Demo orders/interest are stored on this device; live setup connects database + n8n.'}
+function showLoggedOut(){$('authArea').innerHTML='<button class="ghost small" onclick="openLogin()">Owner Login</button>';$('adminPanel').style.display='none';$('dashBadge').textContent='Demo data'}
+function demoLogin(){sessionStorage.setItem('rq_demo_admin','1');closeLogin();showAdmin(OWNER_EMAIL,true);toast('🧪 Demo Admin — welcome!');return false}
 async function doLogin(e){e.preventDefault();$('loginErr').textContent='';
- try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('loginEmail').value,password:$('loginPass').value})});
- const d=await r.json();if(!r.ok)throw new Error(d.error||'Login failed');closeLogin();toast('Welcome back, owner 👑');checkAuth()}catch(err){$('loginErr').textContent=err.message}return false}
-async function logout(){await fetch('/api/logout',{method:'POST'});toast('Logged out');checkAuth()}
-async function checkAuth(){try{const d=await(await fetch('/api/me')).json();
- if(d.loggedIn){$('authArea').innerHTML=`<span class="badge">👑 ${d.email}</span> <button class="ghost small" onclick="logout()">Logout</button>`;
-  $('adminPanel').style.display='block';$('dashBadge').textContent='Admin';$('adminInfo').textContent='Logged in as '+d.email+'. Demo orders/interest are stored on this device; live setup connects database + n8n.'}
- else{$('authArea').innerHTML='<button class="ghost small" onclick="openLogin()">Owner Login</button>';$('adminPanel').style.display='none';$('dashBadge').textContent='Demo data'}
-}catch(e){}}
+ const email=$('loginEmail').value.trim().toLowerCase(),password=$('loginPass').value;
+ if(!email||!password){$('loginErr').textContent='Enter email and password — or tap Enter Demo Admin.';return false}
+ try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})});
+  const ct=r.headers.get('content-type')||'';
+  if(!ct.includes('application/json'))throw new Error('__NO_API__');
+  const d=await r.json();
+  if(r.ok){sessionStorage.removeItem('rq_demo_admin');closeLogin();toast('Welcome back, owner 👑');showAdmin(d.email||email,false);return false}
+  if(r.status===503){$('loginErr').textContent='Real login not set up on Vercel yet — tap Enter Demo Admin to explore now.';return false}
+  throw new Error(d.error||'Login failed');
+ }catch(err){
+  if(err.message==='__NO_API__'||err instanceof TypeError){
+   if(email===OWNER_EMAIL){return demoLogin()}
+   $('loginErr').textContent='This demo site has no login server. Use the owner email, or tap Enter Demo Admin.';
+  }else{$('loginErr').textContent=err.message}}
+ return false}
+async function logout(){sessionStorage.removeItem('rq_demo_admin');try{await fetch('/api/logout',{method:'POST'})}catch(e){}showLoggedOut();toast('Logged out')}
+async function checkAuth(){
+ if(sessionStorage.getItem('rq_demo_admin')==='1'){showAdmin(OWNER_EMAIL,true);return}
+ try{const r=await fetch('/api/me');const ct=r.headers.get('content-type')||'';
+  if(!ct.includes('application/json')){showLoggedOut();return}
+  const d=await r.json();
+  if(d.loggedIn)showAdmin(d.email,false);else showLoggedOut();
+ }catch(e){showLoggedOut()}}
 function exportData(){const blob=new Blob([JSON.stringify({orders,interest:JSON.parse(localStorage.getItem('rq_interest')||'[]')},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='tabletap-demo-data.json';a.click()}
 function clearData(){orders=[];waiterCalls=0;save();renderKitchen();toast('Demo data cleared')}
 renderMenu();renderKitchen();checkAuth();
