@@ -78,9 +78,20 @@ for the QR code; connections are same-origin only; `object-src 'none'`)
 and `<meta name="referrer" content="strict-origin-when-cross-origin">`.
 Full response headers need a host that supports them (e.g. Vercel).
 
+## Backend stack (env-gated, off by default)
+
+PostHog privacy-safe pageview analytics is integrated but **off** (empty
+key = no banner, no network; consent + Do-Not-Track honoured, no
+autocapture/recording/PII). Neon (database), Cloudflare (edge) and Dodo
+Payments (billing) are documented future steps, not connected. OpenCode
+dev config is in `opencode.json`. Full status, env-var table and owner
+enable steps: [`docs/backend-stack.md`](docs/backend-stack.md).
+Tests: `npm test` (no dependencies).
+
 ## Tech
 
-Single-file HTML/CSS/JS demo (`index.html`), QR images via api.qrserver.com,
+Single-file HTML/CSS/JS demo (`index.html`, mirrored at
+`public/index.html` — keep in sync), QR images via api.qrserver.com,
 no build step. Screenshots: `shot-desktop.png`, `shot-mobile.png`.
 
 Built by Dipesh Karki (NovaFlow AI Solutions), Nepal — remote worldwide.

@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="referrer" content="strict-origin-when-cross-origin"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="referrer" content="strict-origin-when-cross-origin"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://api.qrserver.com; font-src 'self' data:; connect-src 'self' https://us.i.posthog.com https://eu.i.posthog.com; object-src 'none'; base-uri 'self'; form-action 'self'"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TableTap QR — Restaurant QR Ordering Demo</title>
 <meta name="description" content="Table QR to menu, kitchen order, WhatsApp confirmation, waiter call, bill and reviews. Live demo.">
 <meta property="og:title" content="TableTap QR — Restaurant QR Ordering">
@@ -44,6 +44,7 @@ label{font-size:13px;font-weight:700;color:#fdba74}.phone label{color:#9a3412}
 .toast.show{transform:translateX(-50%)}
 .qr{background:#fff;padding:14px;border-radius:18px;width:190px;height:190px}
 footer{text-align:center;padding:36px 16px;color:#a8a29e}
+.consent{position:fixed;left:16px;right:16px;bottom:16px;z-index:40;max-width:560px;margin:auto;background:#1c100a;border:1px solid #7c2d12;border-radius:18px;padding:16px 18px;box-shadow:0 20px 50px rgba(0,0,0,.5);display:none}.consent.show{display:block}.consent p{margin:0 0 12px;color:#fed7aa;font-size:14px}
 .total{font-size:20px;font-weight:900;display:flex;justify-content:space-between;margin:14px 0}
 </style></head><body>
 <header><div class="logo">Table<span>Tap</span> QR</div><div id="authArea"><button class="ghost small" onclick="openLogin()">Owner Login</button></div></header>
@@ -105,42 +106,48 @@ Founding offer — first 25 US restaurants: <b>$149 setup + $29/month, no commis
 <button class="ghost" style="width:100%;margin-top:10px" onclick="demoLogin()">▶ Enter Demo Admin with PIN</button>
 <button class="ghost" style="width:100%;margin-top:10px" onclick="closeLogin()">Cancel</button>
 <p><small style="color:#a8a29e" id="loginNote">Demo Admin needs the demo PIN (documented in the repo README, not on this public page) and only unlocks this device's demo data — it is not real security. Real owner login activates on Vercel after the owner sets ADMIN_EMAIL + ADMIN_PASSWORD there — never in code or chat.</small></p></div></div>
+<div class="consent" id="analyticsConsent" role="dialog" aria-label="Analytics consent"><p>Anonymous page-view analytics only — no name, phone, order, autocapture or recording. Allow?</p><button class="small" onclick="setAnalyticsConsent(true)">Allow</button> <button class="small ghost" onclick="setAnalyticsConsent(false)">Decline</button></div>
 <div class="toast" id="toast"></div>
 
 <script>
 const MENU=[["Chicken Momo (10 pc)",249,"Steamed, sesame chutney","🥟"],["Veg Thakali Set",399,"Rice, dal, curry, pickle","🍛"],["Butter Chicken",349,"Creamy tomato, mild","🍗"],["Masala Dosa",179,"Crispy, sambar + coconut chutney","🫓"],["Paneer Tikka",279,"Charred, mint chutney","🧀"],["Cold Coffee",149,"Blended, chocolate drizzle","🧋"],["Mango Lassi",129,"Thick curd, alphonso","🥭"],["Brownie + Ice Cream",199,"Warm brownie, vanilla scoop","🍫"]];
-let cart={},orders=JSON.parse(localStorage.getItem('rq_orders')||'[]'),waiterCalls=+localStorage.getItem('rq_waiter')||0,rating=0;
+const esc=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+const clampTable=v=>{const n=parseInt(v,10);return Number.isFinite(n)?Math.min(99,Math.max(1,n)):7};
+function safeParse(key,fallback){try{const v=JSON.parse(localStorage.getItem(key)||'');return v??fallback}catch(e){return fallback}}
+const STATUSES=['New','Cooking','Ready','Served'];
+function cleanOrder(o){if(!o||typeof o!=='object')return null;const items=Array.isArray(o.items)?o.items.filter(i=>i&&typeof i==='object').map(i=>({name:String(i.name||'Item').slice(0,80),qty:Math.max(0,Math.min(999,parseInt(i.qty,10)||0)),price:Math.max(0,Number(i.price)||0)})):[];return{id:String(o.id||'TT').slice(0,24),table:clampTable(o.table),name:String(o.name||'Guest').slice(0,80),phone:String(o.phone||'').slice(0,24),notes:String(o.notes||'').slice(0,500),items,total:Math.max(0,Number(o.total)||0),status:STATUSES.includes(o.status)?o.status:'New',time:String(o.time||'').slice(0,24)}}
+let cart={},orders=(Array.isArray(safeParse('rq_orders',[]))?safeParse('rq_orders',[]):[]).map(cleanOrder).filter(Boolean),waiterCalls=Math.max(0,parseInt(localStorage.getItem('rq_waiter'),10)||0),rating=0;
 const $=id=>document.getElementById(id);
 $('flow').innerHTML=["1 📷 Scan Table QR","2 📱 Menu on Phone","3 👨‍🍳 Order to Kitchen","4 💬 WhatsApp Confirm","5 🔔 Waiter Call","6 🧾 UPI / Card Bill","7 ⭐ Review Routing","8 📊 Owner Dashboard"].map((s,i)=>`<div class="step" style="animation-delay:${i*.08}s"><b>${s}</b></div>`).join('');
 function toast(m){$('toast').textContent=m;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),3600)}
-function setTable(v){$('tableNo').textContent=v;const u=location.origin+location.pathname+'?table='+v;$('qrImg').src='https://api.qrserver.com/v1/create-qr-code/?size=320x320&data='+encodeURIComponent(u)}
+function setTable(v){const t=clampTable(v);$('tableInput').value=t;$('tableNo').textContent=t;const u=location.origin+location.pathname+'?table='+t;$('qrImg').src='https://api.qrserver.com/v1/create-qr-code/?size=320x320&data='+encodeURIComponent(u)}
 const qp=new URLSearchParams(location.search);if(qp.get('table')){$('tableInput').value=qp.get('table')}setTable($('tableInput').value);
-function renderMenu(){$('menu').innerHTML=MENU.map((m,i)=>`<div class="menuitem"><div><b>${m[3]} ${m[0]}</b><small>${m[2]}</small><b>₹${m[1]}</b></div><div class="qty"><button onclick="chg(${i},-1)">−</button><b>${cart[i]||0}</b><button onclick="chg(${i},1)">+</button></div></div>`).join('');$('total').textContent='₹'+total()}
-function total(){return Object.entries(cart).reduce((s,[i,q])=>s+MENU[i][1]*q,0)}
+function renderMenu(){$('menu').innerHTML=MENU.map((m,i)=>`<div class="menuitem"><div><b>${esc(m[3])} ${esc(m[0])}</b><small>${esc(m[2])}</small><b>₹${esc(m[1])}</b></div><div class="qty"><button onclick="chg(${i},-1)">−</button><b>${esc(cart[i]||0)}</b><button onclick="chg(${i},1)">+</button></div></div>`).join('');$('total').textContent='₹'+total()}
+function total(){return Object.entries(cart).reduce((s,[i,q])=>s+(MENU[i]?MENU[i][1]*q:0),0)}
 function chg(i,d){cart[i]=Math.max(0,(cart[i]||0)+d);if(!cart[i])delete cart[i];renderMenu()}
 function save(){localStorage.setItem('rq_orders',JSON.stringify(orders));localStorage.setItem('rq_waiter',waiterCalls)}
 function placeOrder(){const items=Object.entries(cart);if(!items.length)return toast('Add at least one item first 🍽️');
- const o={id:'TT'+Date.now().toString().slice(-6),table:$('tableInput').value,name:$('guestName').value||'Guest',phone:$('guestPhone').value,notes:$('notes').value,items:items.map(([i,q])=>({name:MENU[i][0],qty:q,price:MENU[i][1]})),total:total(),status:'New',time:new Date().toLocaleTimeString()};
+ const o={id:'TT'+Date.now().toString().slice(-6),table:clampTable($('tableInput').value),name:($('guestName').value||'Guest').slice(0,80),phone:$('guestPhone').value.slice(0,24),notes:$('notes').value.slice(0,500),items:items.map(([i,q])=>({name:MENU[i][0],qty:q,price:MENU[i][1]})),total:total(),status:'New',time:new Date().toLocaleTimeString()};
  orders.unshift(o);cart={};renderMenu();save();renderKitchen();toast('✅ Order '+o.id+' sent to kitchen!');
  const msg=encodeURIComponent(`Namaste ${o.name}! Your TableTap order ${o.id} (Table ${o.table}) is confirmed. Total ₹${o.total}. Kitchen is preparing it now.`);
- if(o.phone){window.open('https://wa.me/'+o.phone.replace(/\D/g,'')+'?text='+msg,'_blank')}else{toast('Add WhatsApp number next time for confirmation link 💬')}}
-function renderKitchen(){$('kitchen').innerHTML=orders.length?orders.map((o,idx)=>`<div class="order"><b>${o.id}</b> • Table ${o.table} • ${o.name} • ${o.time} <span class="badge">${o.status}</span><br>${o.items.map(i=>i.qty+'× '+i.name).join(', ')}${o.notes?'<br>📝 '+o.notes.replace(/</g,'&lt;'):''}<br><b>₹${o.total}</b> <button class="small" onclick="advance(${idx})">${o.status==='New'?'Start Cooking':o.status==='Cooking'?'Mark Ready':'Served ✓'}</button></div>`).join(''):'<p style="color:#a8a29e">No orders yet.</p>';
- $('stOrders').textContent=orders.length;$('stSales').textContent='₹'+orders.reduce((s,o)=>s+o.total,0);$('stWaiter').textContent=waiterCalls}
+ if(o.phone){window.open('https://wa.me/'+o.phone.replace(/\D/g,'')+'?text='+msg,'_blank','noopener,noreferrer')}else{toast('Add WhatsApp number next time for confirmation link 💬')}}
+function renderKitchen(){$('kitchen').innerHTML=orders.length?orders.map((o,idx)=>`<div class="order"><b>${esc(o.id)}</b> • Table ${esc(o.table)} • ${esc(o.name)} • ${esc(o.time)} <span class="badge">${esc(o.status)}</span><br>${o.items.map(i=>esc(i.qty)+'× '+esc(i.name)).join(', ')}${o.notes?'<br>📝 '+esc(o.notes):''}<br><b>₹${esc(o.total)}</b> <button class="small" onclick="advance(${idx})">${o.status==='New'?'Start Cooking':o.status==='Cooking'?'Mark Ready':'Served ✓'}</button></div>`).join(''):'<p style="color:#a8a29e">No orders yet.</p>';
+ $('stOrders').textContent=orders.length;$('stSales').textContent='₹'+orders.reduce((sum,o)=>sum+(Number(o.total)||0),0);$('stWaiter').textContent=waiterCalls}
 function advance(i){const o=orders[i];o.status=o.status==='New'?'Cooking':o.status==='Cooking'?'Ready':'Served';save();renderKitchen();toast(o.id+' → '+o.status)}
-function callWaiter(){waiterCalls++;save();renderKitchen();toast('🔔 Waiter called to Table '+$('tableInput').value)}
-function showBill(){const t=orders.filter(o=>o.table==$('tableInput').value).reduce((s,o)=>s+o.total,0)||total();
- $('billBox').innerHTML=`<div class="order"><b>🧾 Bill — Table ${$('tableInput').value}</b><br>Total: <b>₹${t}</b><br><br><button class="small" onclick="toast('Demo: UPI payment link would open here')">Pay by UPI</button> <button class="small" onclick="toast('Demo: card payment would open here')">Pay by Card</button></div>`}
+function callWaiter(){waiterCalls++;save();renderKitchen();toast('🔔 Waiter called to Table '+clampTable($('tableInput').value))}
+function showBill(){const tbl=clampTable($('tableInput').value);const t=orders.filter(o=>o.table===tbl).reduce((s,o)=>s+(Number(o.total)||0),0)||total();
+ $('billBox').innerHTML=`<div class="order"><b>🧾 Bill — Table ${esc(tbl)}</b><br>Total: <b>₹${esc(t)}</b><br><br><button class="small" onclick="toast('Demo: UPI payment link would open here')">Pay by UPI</button> <button class="small" onclick="toast('Demo: card payment would open here')">Pay by Card</button></div>`}
 $('stars').innerHTML=[1,2,3,4,5].map(n=>`<span onclick="rate(${n})">⭐</span>`).join('');
 function rate(n){rating=n;[...$('stars').children].forEach((s,i)=>s.classList.toggle('on',i<n));
  $('reviewMsg').innerHTML=n>=4?'😍 Thank you! <a href="https://www.google.com/maps" target="_blank" rel="noopener">Share this on Google Reviews →</a>':'🙏 Sorry we missed. Your rating is saved privately on this demo device — in a live setup it goes to the owner first, before any public review.';localStorage.setItem('rq_rating',n)}
 function submitInterest(e){e.preventDefault();const d={restaurant:$('fRest').value,city:$('fCity').value,name:$('fName').value,phone:$('fPhone').value,email:$('fEmail').value,tables:$('fTables').value,msg:$('fMsg').value,at:new Date().toISOString()};
- const all=JSON.parse(localStorage.getItem('rq_interest')||'[]');all.push(d);localStorage.setItem('rq_interest',JSON.stringify(all));
+ const all=Array.isArray(safeParse('rq_interest',[]))?safeParse('rq_interest',[]):[];all.push(d);localStorage.setItem('rq_interest',JSON.stringify(all));
  const body=`Restaurant: ${d.restaurant}\nCity: ${d.city}\nName: ${d.name}\nWhatsApp: ${d.phone}\nEmail: ${d.email}\nTables: ${d.tables}\nMessage: ${d.msg}`;
- $('interestDone').innerHTML='✅ Saved on this device. Copy these details and reply to our proposal email/message with them:<br><textarea readonly rows="7" onclick="this.select()">'+body.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</textarea>';
+ $('interestDone').innerHTML='✅ Saved on this device. Copy these details and reply to our proposal email/message with them:<br><textarea readonly rows="7" onclick="this.select()">'+esc(body)+'</textarea>';
  toast('Interest saved ✅');return false}
 function openLogin(){$('loginModal').classList.add('open');$('loginErr').textContent=''}function closeLogin(){$('loginModal').classList.remove('open')}
 const DEMO_PIN_HASH=2088328921;function pinHash(v){let h=5381;for(const c of v)h=((h<<5)+h+c.charCodeAt(0))>>>0;return h} /* Demo PIN documented in repo README only, not on this page. Not real security: panel touches only this device's demo data. */
-function showAdmin(email,demo){$('authArea').innerHTML=`<span class="badge">${demo?'🧪 Demo Admin':'👑 '+email}</span> <button class="ghost small" onclick="logout()">Logout</button>`;
+function showAdmin(email,demo){$('authArea').innerHTML=`<span class="badge">${demo?'🧪 Demo Admin':'👑 '+esc(email)}</span> <button class="ghost small" onclick="logout()">Logout</button>`;
  $('adminPanel').style.display='block';$('dashBadge').textContent=demo?'Demo Admin':'Admin';
  $('adminInfo').textContent=demo?'Demo Admin mode on this device — explore the panel freely. Real owner login uses the Vercel ADMIN_PASSWORD.':'Logged in as '+email+'. Demo orders/interest are stored on this device; live setup connects database + n8n.'}
 function showLoggedOut(){$('authArea').innerHTML='<button class="ghost small" onclick="openLogin()">Owner Login</button>';$('adminPanel').style.display='none';$('dashBadge').textContent='Demo data'}
@@ -168,7 +175,30 @@ async function checkAuth(){
   const d=await r.json();
   if(d.loggedIn)showAdmin(d.email,false);else showLoggedOut();
  }catch(e){showLoggedOut()}}
-function exportData(){const blob=new Blob([JSON.stringify({orders,interest:JSON.parse(localStorage.getItem('rq_interest')||'[]')},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='tabletap-demo-data.json';a.click()}
+function exportData(){const blob=new Blob([JSON.stringify({orders,interest:Array.isArray(safeParse('rq_interest',[]))?safeParse('rq_interest',[]):[]},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='tabletap-demo-data.json';a.click()}
 function clearData(){orders=[];waiterCalls=0;save();renderKitchen();toast('Demo data cleared')}
-renderMenu();renderKitchen();checkAuth();
+
+/* PostHog: OFF by default (empty key = no banner, no network).
+   Privacy-safe pageview only: no SDK, no autocapture, no session recording,
+   no PII (path only, query/hash stripped, no person profile, GeoIP disabled).
+   Consent + Do-Not-Track / Global Privacy Control are honoured.
+   Only a publishable project token (phc_...) may go here or in the Vercel
+   POSTHOG_PUBLIC_KEY env var (served by /api/config). Never a phx_/phs_ secret. */
+const ANALYTICS={posthogKey:'',posthogHost:'https://us.i.posthog.com'};
+const POSTHOG_HOSTS=['https://us.i.posthog.com','https://eu.i.posthog.com'];
+let analyticsKey='',analyticsHost=ANALYTICS.posthogHost;
+function privacySignalOn(){return navigator.doNotTrack==='1'||navigator.doNotTrack==='yes'||window.doNotTrack==='1'||navigator.globalPrivacyControl===true}
+function sendPageview(){if(!analyticsKey||privacySignalOn())return;
+ let anon=sessionStorage.getItem('rq_anon_id');if(!anon){anon=(crypto.randomUUID?crypto.randomUUID():'anon-'+Date.now()+'-'+Math.random().toString(36).slice(2));sessionStorage.setItem('rq_anon_id',anon)}
+ fetch(analyticsHost+'/i/v0/e/',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',referrerPolicy:'no-referrer',keepalive:true,
+  body:JSON.stringify({api_key:analyticsKey,event:'$pageview',distinct_id:anon,properties:{$current_url:location.origin+location.pathname,$host:location.hostname,$pathname:location.pathname,$process_person_profile:false,$geoip_disable:true,app:'tabletap-demo'}})}).catch(()=>{})}
+function setAnalyticsConsent(yes){try{localStorage.setItem('rq_analytics_consent',yes?'yes':'no')}catch(e){}$('analyticsConsent').classList.remove('show');if(yes)sendPageview()}
+async function initAnalytics(){if(privacySignalOn())return;
+ let key=String(ANALYTICS.posthogKey||'').trim(),host=String(ANALYTICS.posthogHost||'').trim();
+ if(!key&&!location.hostname.endsWith('.github.io')){try{const r=await fetch('/api/config');if((r.headers.get('content-type')||'').includes('application/json')){const d=await r.json();key=String(d.posthogKey||'').trim();host=String(d.posthogHost||host).trim()}}catch(e){}}
+ if(!key||key.startsWith('phx_')||key.startsWith('phs_'))return; /* refuse secret keys in browser */
+ analyticsKey=key;analyticsHost=POSTHOG_HOSTS.includes(host)?host:'https://us.i.posthog.com';
+ const consent=localStorage.getItem('rq_analytics_consent');
+ if(consent==='yes')sendPageview();else if(consent!=='no')$('analyticsConsent').classList.add('show')}
+renderMenu();renderKitchen();checkAuth();initAnalytics();
 </script></body></html>

@@ -1,0 +1,8 @@
+{
+  "name": "tabletap-qr-ordering",
+  "private": true,
+  "description": "TableTap QR restaurant ordering demo (static page + Vercel owner-login API)",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
