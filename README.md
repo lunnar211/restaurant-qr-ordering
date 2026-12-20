@@ -15,8 +15,13 @@ owner privately first.
 Open the live demo and place a demo order on the guest phone (Table 7).
 The order appears on the Kitchen Board (New → Cooking → Ready → Served),
 the Owner Dashboard updates, and the waiter-call / bill / review flows all
-work on-device. No login needed. **Demo Admin** (no password) explores the
-admin panel view.
+work on-device. No login needed for the customer demo.
+
+**Demo Admin PIN: `2468`** — enter it under Owner Login → Demo Admin PIN
+to explore the admin panel view. This PIN is documented here in the repo
+README only, not on the public demo page. It is a demo gate, not real
+security: the panel only exports/clears demo data stored on your own
+device. Real owner login is the Vercel setup below.
 
 ## Features in this demo
 
@@ -27,7 +32,9 @@ admin panel view.
 - One-tap waiter call and bill (UPI / card shown as demo actions)
 - Review routing: 4–5 stars → Google Reviews, 1–3 stars → private feedback
 - Owner dashboard: orders today, sales today, waiter calls
-- Interest form for restaurants (saved on-device + mailto handoff)
+- Interest form for restaurants (saved on-device + copyable summary;
+  no admin email is shown on the public page — reply to the proposal
+  email/message with the copied details)
 - Owner login UI; real login activates on Vercel (see below)
 
 ## Founding offer
@@ -50,13 +57,26 @@ To activate real owner login:
 
 1. Import this repo into Vercel.
 2. In Vercel → Project → Settings → Environment Variables, set
-   `ADMIN_PASSWORD` to a fresh password chosen by the owner.
+   `ADMIN_EMAIL` to the owner email and `ADMIN_PASSWORD` to a fresh
+   password chosen by the owner. Neither is hard-coded in this repo.
    Never put the password in code or chat.
 3. Redeploy. The login checks the password server-side with a
    timing-safe compare and an HttpOnly cookie.
 
-On GitHub Pages there is no login server, so the demo falls back to
-Demo Admin mode and says so plainly.
+On GitHub Pages there is no login server, so real owner login cannot
+work there; only the PIN-gated Demo Admin (above) opens the demo panel,
+and the page says so plainly.
+
+## Security headers on GitHub Pages (honest limit)
+
+GitHub Pages does not let a repo set HTTP response headers, so
+`X-Frame-Options` / `frame-ancestors`, `X-Content-Type-Options`, HSTS
+and similar headers cannot be added there. What the page does carry is
+a `<meta http-equiv="Content-Security-Policy">` (inline script/style
+allowed because this is a single-file demo; images may load over HTTPS
+for the QR code; connections are same-origin only; `object-src 'none'`)
+and `<meta name="referrer" content="strict-origin-when-cross-origin">`.
+Full response headers need a host that supports them (e.g. Vercel).
 
 ## Tech
 

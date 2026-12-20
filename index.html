@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="referrer" content="strict-origin-when-cross-origin"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: https:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self' https:"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="referrer" content="strict-origin-when-cross-origin"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TableTap QR — Restaurant QR Ordering Demo</title>
 <meta name="description" content="Table QR to menu, kitchen order, WhatsApp confirmation, waiter call, bill and reviews. Live demo.">
 <meta property="og:title" content="TableTap QR — Restaurant QR Ordering">
@@ -77,7 +77,7 @@ footer{text-align:center;padding:36px 16px;color:#a8a29e}
 <div class="card"><h2>👨‍🍳 Kitchen Board</h2><div id="kitchen"><p style="color:#a8a29e">No orders yet. Place a demo order on the phone.</p></div></div>
 <div class="card" style="margin-top:20px"><h2>📊 Owner Dashboard <span class="badge" id="dashBadge">Demo data</span></h2>
 <div class="stats"><div class="stat"><b id="stOrders">0</b>Orders today</div><div class="stat"><b id="stSales">₹0</b>Sales today</div><div class="stat"><b id="stWaiter">0</b>Waiter calls</div></div>
-<p style="color:#a8a29e" id="dashNote">Demo runs fully without login. Owner login unlocks the admin panel view.</p>
+<p style="color:#a8a29e" id="dashNote">Customer demo runs fully without login. Owner login (Vercel) or the demo PIN unlocks the admin panel view.</p>
 <div id="adminPanel" style="display:none"><h3>🔐 Admin Panel</h3><p id="adminInfo"></p><button class="small" onclick="exportData()">Export demo data (JSON)</button> <button class="small ghost" onclick="clearData()">Clear demo data</button></div>
 </div>
 <div class="card dark" style="margin-top:20px" id="interest"><h2>🚀 Want this in your restaurant?</h2>
@@ -98,12 +98,13 @@ footer{text-align:center;padding:36px 16px;color:#a8a29e}
 Founding offer — first 25 US restaurants: <b>$149 setup + $29/month, no commission</b> • <a href="https://github.com/lunnar211/restaurant-qr-ordering" target="_blank" rel="noopener">GitHub repo</a> • Built by Dipesh Karki, Nepal</footer>
 
 <div class="modal" id="loginModal"><div class="box dark"><h2>🔐 Owner Login</h2>
-<form novalidate onsubmit="return doLogin(event)"><label>Email</label><input id="loginEmail" type="text" inputmode="email" autocomplete="username" value="dipeshkarki8292@gmail.com">
+<form novalidate onsubmit="return doLogin(event)"><label>Email</label><input id="loginEmail" type="text" inputmode="email" autocomplete="username" placeholder="Owner email">
 <label>Password</label><input id="loginPass" type="password" autocomplete="current-password" placeholder="Your admin password">
 <p id="loginErr" style="color:#fca5a5"></p><button style="width:100%">Login</button></form>
-<button class="ghost" style="width:100%;margin-top:10px" onclick="demoLogin()">▶ Enter Demo Admin (no password)</button>
+<label>Demo Admin PIN (demo only)</label><input id="demoPin" type="password" inputmode="numeric" autocomplete="off" placeholder="Enter demo PIN">
+<button class="ghost" style="width:100%;margin-top:10px" onclick="demoLogin()">▶ Enter Demo Admin with PIN</button>
 <button class="ghost" style="width:100%;margin-top:10px" onclick="closeLogin()">Cancel</button>
-<p><small style="color:#a8a29e" id="loginNote">Demo Admin works instantly on this demo site. Real owner login activates on Vercel after the owner sets ADMIN_PASSWORD there — never in code or chat.</small></p></div></div>
+<p><small style="color:#a8a29e" id="loginNote">Demo Admin needs the demo PIN (documented in the repo README, not on this public page) and only unlocks this device's demo data — it is not real security. Real owner login activates on Vercel after the owner sets ADMIN_EMAIL + ADMIN_PASSWORD there — never in code or chat.</small></p></div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -131,38 +132,37 @@ function showBill(){const t=orders.filter(o=>o.table==$('tableInput').value).red
  $('billBox').innerHTML=`<div class="order"><b>🧾 Bill — Table ${$('tableInput').value}</b><br>Total: <b>₹${t}</b><br><br><button class="small" onclick="toast('Demo: UPI payment link would open here')">Pay by UPI</button> <button class="small" onclick="toast('Demo: card payment would open here')">Pay by Card</button></div>`}
 $('stars').innerHTML=[1,2,3,4,5].map(n=>`<span onclick="rate(${n})">⭐</span>`).join('');
 function rate(n){rating=n;[...$('stars').children].forEach((s,i)=>s.classList.toggle('on',i<n));
- $('reviewMsg').innerHTML=n>=4?'😍 Thank you! <a href="https://www.google.com/maps" target="_blank">Share this on Google Reviews →</a>':'🙏 Sorry we missed. Tell the owner privately: <a href="mailto:dipeshkarki8292@gmail.com?subject=TableTap feedback">send feedback</a> — we fix it before your next visit.'}
+ $('reviewMsg').innerHTML=n>=4?'😍 Thank you! <a href="https://www.google.com/maps" target="_blank" rel="noopener">Share this on Google Reviews →</a>':'🙏 Sorry we missed. Your rating is saved privately on this demo device — in a live setup it goes to the owner first, before any public review.';localStorage.setItem('rq_rating',n)}
 function submitInterest(e){e.preventDefault();const d={restaurant:$('fRest').value,city:$('fCity').value,name:$('fName').value,phone:$('fPhone').value,email:$('fEmail').value,tables:$('fTables').value,msg:$('fMsg').value,at:new Date().toISOString()};
  const all=JSON.parse(localStorage.getItem('rq_interest')||'[]');all.push(d);localStorage.setItem('rq_interest',JSON.stringify(all));
- const body=encodeURIComponent(`Restaurant: ${d.restaurant}\nCity: ${d.city}\nName: ${d.name}\nWhatsApp: ${d.phone}\nEmail: ${d.email}\nTables: ${d.tables}\nMessage: ${d.msg}`);
- $('interestDone').innerHTML='✅ Saved! <a href="mailto:dipeshkarki8292@gmail.com?subject='+encodeURIComponent('QR Ordering Setup — '+d.restaurant)+'&body='+body+'">Tap to email this to us →</a>';
+ const body=`Restaurant: ${d.restaurant}\nCity: ${d.city}\nName: ${d.name}\nWhatsApp: ${d.phone}\nEmail: ${d.email}\nTables: ${d.tables}\nMessage: ${d.msg}`;
+ $('interestDone').innerHTML='✅ Saved on this device. Copy these details and reply to our proposal email/message with them:<br><textarea readonly rows="7" onclick="this.select()">'+body.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</textarea>';
  toast('Interest saved ✅');return false}
 function openLogin(){$('loginModal').classList.add('open');$('loginErr').textContent=''}function closeLogin(){$('loginModal').classList.remove('open')}
-const OWNER_EMAIL='dipeshkarki8292@gmail.com';
+const DEMO_PIN_HASH=2088328921;function pinHash(v){let h=5381;for(const c of v)h=((h<<5)+h+c.charCodeAt(0))>>>0;return h} /* Demo PIN documented in repo README only, not on this page. Not real security: panel touches only this device's demo data. */
 function showAdmin(email,demo){$('authArea').innerHTML=`<span class="badge">${demo?'🧪 Demo Admin':'👑 '+email}</span> <button class="ghost small" onclick="logout()">Logout</button>`;
  $('adminPanel').style.display='block';$('dashBadge').textContent=demo?'Demo Admin':'Admin';
  $('adminInfo').textContent=demo?'Demo Admin mode on this device — explore the panel freely. Real owner login uses the Vercel ADMIN_PASSWORD.':'Logged in as '+email+'. Demo orders/interest are stored on this device; live setup connects database + n8n.'}
 function showLoggedOut(){$('authArea').innerHTML='<button class="ghost small" onclick="openLogin()">Owner Login</button>';$('adminPanel').style.display='none';$('dashBadge').textContent='Demo data'}
-function demoLogin(){sessionStorage.setItem('rq_demo_admin','1');closeLogin();showAdmin(OWNER_EMAIL,true);toast('🧪 Demo Admin — welcome!');return false}
+function demoLogin(){if(pinHash($('demoPin').value.trim())!==DEMO_PIN_HASH){$('loginErr').textContent='Wrong demo PIN. Demo access is documented in the repo README, not on this public page.';return false}sessionStorage.setItem('rq_demo_admin','1');closeLogin();showAdmin(null,true);toast('🧪 Demo Admin — welcome!');return false}
 async function doLogin(e){e.preventDefault();$('loginErr').textContent='';
  const email=$('loginEmail').value.trim().toLowerCase(),password=$('loginPass').value;
- if(!email||!password){$('loginErr').textContent='Enter email and password — or tap Enter Demo Admin.';return false}
+ if(!email||!password){$('loginErr').textContent='Enter email and password, or use the Demo Admin PIN below.';return false}
  try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})});
   const ct=r.headers.get('content-type')||'';
   if(!ct.includes('application/json'))throw new Error('__NO_API__');
   const d=await r.json();
   if(r.ok){sessionStorage.removeItem('rq_demo_admin');closeLogin();toast('Welcome back, owner 👑');showAdmin(d.email||email,false);return false}
-  if(r.status===503){$('loginErr').textContent='Real login not set up on Vercel yet — tap Enter Demo Admin to explore now.';return false}
+  if(r.status===503){$('loginErr').textContent='Real login not set up on Vercel yet — use the Demo Admin PIN below to explore the demo panel.';return false}
   throw new Error(d.error||'Login failed');
  }catch(err){
   if(err.message==='__NO_API__'||err instanceof TypeError){
-   if(email===OWNER_EMAIL){return demoLogin()}
-   $('loginErr').textContent='This demo site has no login server. Use the owner email, or tap Enter Demo Admin.';
+   $('loginErr').textContent='This public demo has no login server. Real owner login works only on the Vercel deployment — use the Demo Admin PIN below for the demo panel.';
   }else{$('loginErr').textContent=err.message}}
  return false}
 async function logout(){sessionStorage.removeItem('rq_demo_admin');try{await fetch('/api/logout',{method:'POST'})}catch(e){}showLoggedOut();toast('Logged out')}
 async function checkAuth(){
- if(sessionStorage.getItem('rq_demo_admin')==='1'){showAdmin(OWNER_EMAIL,true);return}
+ if(sessionStorage.getItem('rq_demo_admin')==='1'){showAdmin(null,true);return}
  try{const r=await fetch('/api/me');const ct=r.headers.get('content-type')||'';
   if(!ct.includes('application/json')){showLoggedOut();return}
   const d=await r.json();
